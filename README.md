@@ -14,6 +14,7 @@
 - **工坊策略版本库 (`studio_policy_vault`)**：基于 SQLite WAL 与单调版本号乐观锁管理泥料配额、修窑窗口与 `config_hash`，向精排、重排与台账广播失效信号。
 - **精排审计台账 (`pottery_rank_ledger`)**：校验上游 `config_hash` 一致性后落盘终排工位、剔除原因与配额分布，支持原子 JSON 导出与不可写路径内存降级。
 - **离线精排评测 (`wheel_eval_suite`)**：计算 `NDCG@K`、`MRR`、泥料信息熵与 ECE 校准误差，对空相关集与空候选池返回显式状态码。
+- **跨批读数故障裁定与回放评测 (`telemetry_adjudicator` / `fault-replay`)**：对满课日同批（及连续多批历史）传感读数做稳健双向中位数分解，把**整排公共漂移**、**单探头溅浆跳变**与**电窑烘烤渐进失水趋势**分别裁定；输出哪些机位可用（含评分与排位）、哪些隔离（规则码、逐通道凭据与证据哈希），并通过“剔除坏探头后重跑”的次序不变性审计与耗时/峰值内存红线测量，保证单台坏探头不改写同批其他机位评分次序。
 
 ## 快速运行
 
@@ -21,6 +22,15 @@
 # 运行标准示例与退化演示
 PYTHONPATH=src python3 -m pottery_wheel_rank.cli demo
 PYTHONPATH=src python3 -m pottery_wheel_rank.cli degraded
+
+# 满课日故障裁定回放：整排漂移 + 单探头溅浆 + 跨批渐进趋势（输出可用/隔离、评分、排位与凭据）
+PYTHONPATH=src python3 -m pottery_wheel_rank.cli fault-replay \
+  --input sample_data/studio_full_class_faults.json \
+  --output /tmp/fault_replay_report.json
+
+# 大批量压测（默认 3000 机位 × 10 批）与随机对抗不变性验证
+PYTHONPATH=src python3 -m pottery_wheel_rank.cli bench --stations 3000 --batches 10
+PYTHONPATH=src python3 -m pottery_wheel_rank.cli fuzz --cases 24
 
 # 运行全部单元测试
 PYTHONPATH=src python3 -m unittest discover -s tests -p "test_*.py" -v
@@ -32,7 +42,7 @@ PYTHONPATH=src python3 -m pottery_wheel_rank.server --host 0.0.0.0 --port 8000
 ## 目录结构
 
 - `configs/`：`studio_policy.json` 与 `studio_seed.json`
-- `src/pottery_wheel_rank/`：存储层、流水线编排、CLI、HTTP 服务与 8 个独立领域子包
-- `sample_data/`：常规工坊排班、换版冲击与异常退化样例数据
+- `src/pottery_wheel_rank/`：存储层、流水线编排、CLI、HTTP 服务与 9 个独立领域子包（含 `telemetry_adjudicator` 跨批故障裁定，另有顶层 `fault_replay.py` 门面）
+- `sample_data/`：常规工坊排班、换版冲击、异常退化样例与满课日漂移/溅浆/趋势故障回放样例 `studio_full_class_faults.json`
 - `docs/`：`DESIGN.md` 与 `SPEC.md`
-- `tests/`：8 个独立子包测试集与端到端回归测试
+- `tests/`：9 个独立子包测试集与端到端回归测试（含 `test_telemetry_adjudicator.py`）

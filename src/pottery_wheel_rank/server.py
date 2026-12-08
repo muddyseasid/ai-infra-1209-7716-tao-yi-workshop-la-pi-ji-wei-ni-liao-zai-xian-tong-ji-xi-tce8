@@ -24,6 +24,7 @@ from pottery_wheel_rank.studio_store import (
     StaleConfigHashError,
     StudioSQLiteStore,
 )
+from pottery_wheel_rank.telemetry_adjudicator import AdjudicationRuntime, AdjudicationThresholds, adjudicate_payload
 from pottery_wheel_rank.wheel_fit_ranker import rank_normalized_stations
 
 ROUTE_TABLE: tuple[dict[str, str], ...] = (
@@ -38,6 +39,8 @@ ROUTE_TABLE: tuple[dict[str, str], ...] = (
     {"method": "POST", "path": "/api/studio/rerank-kiln", "summary": "Filter half-open kiln outage windows"},
     {"method": "GET", "path": "/api/studio/ledger", "summary": "Inspect ranking ledger summary and runs"},
     {"method": "POST", "path": "/api/studio/eval", "summary": "Run ranking cycle and return offline metrics"},
+    {"method": "POST", "path": "/api/studio/fault-replay", "summary": "Adjudicate batch telemetry: usable/isolated, scores, ranks, evidence and redlines"},
+    {"method": "POST", "path": "/api/studio/adjudicate", "summary": "Alias of /api/studio/fault-replay"},
 )
 
 
@@ -126,6 +129,29 @@ def dispatch(
         if verb == "POST" and clean_path == "/api/studio/eval":
             out = pipeline.run_ranking_cycle(body, persist=False)
             return HTTPStatus.OK, out["eval"]
+        if verb == "POST" and clean_path in ("/api/studio/fault-replay", "/api/studio/adjudicate"):
+            policy_id = str(pipeline.policy_config.get("policy_id", "studio-default"))
+            active_policy = get_active_policy(pipeline.store, policy_id)
+            runtime = AdjudicationRuntime(
+                policy=active_policy,
+                reference_stats=pipeline.norm_stats,
+                norm_eps=pipeline.norm_cfg.eps,
+                ood_centroid=pipeline.ood_centroid,
+                max_mahalanobis_sq=pipeline.max_mahalanobis_sq,
+                eval_k=int(pipeline.seed_config.get("eval_k", 5)),
+            )
+            threshold_raw = body.get("thresholds")
+            if not isinstance(threshold_raw, dict):
+                nested = body.get("adjudication")
+                threshold_raw = nested.get("thresholds") if isinstance(nested, dict) else None
+            thresholds = AdjudicationThresholds.from_dict(threshold_raw)
+            report = adjudicate_payload(
+                body,
+                runtime=runtime,
+                thresholds=thresholds,
+                check_invariance=bool(body.get("invariance_check", True)),
+            )
+            return HTTPStatus.OK, report.to_dict()
         return HTTPStatus.NOT_FOUND, {"error": "NOT_FOUND", "path": clean_path}
     except OptimisticLockConflictError as exc:
         return HTTPStatus.CONFLICT, {"error": "OPTIMISTIC_LOCK_CONFLICT", "detail": str(exc)}

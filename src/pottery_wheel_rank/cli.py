@@ -11,6 +11,12 @@ from typing import Any, Sequence
 
 from pottery_wheel_rank.pipeline import StudioRankingPipeline, load_json_file
 from pottery_wheel_rank.studio_store import StudioSQLiteStore
+from pottery_wheel_rank.telemetry_adjudicator import (
+    AdjudicationThresholds,
+    run_bench,
+    run_fault_replay_file,
+    run_fuzz,
+)
 
 
 def _default_root() -> Path:
@@ -87,6 +93,56 @@ def run_degraded_command(policy_path: str | None = None, seed_path: str | None =
     }
 
 
+def run_fault_replay_command(args: argparse.Namespace) -> dict[str, Any]:
+    """Adjudicate a full-class batch file: usable vs isolated, scores and ranks."""
+    thresholds = AdjudicationThresholds()
+    if args.max_seconds is not None:
+        thresholds = replace_threshold(thresholds, max_elapsed_seconds=float(args.max_seconds))
+    if args.max_memory_mb is not None:
+        thresholds = replace_threshold(thresholds, max_peak_memory_mb=float(args.max_memory_mb))
+
+    report = run_fault_replay_file(
+        args.input,
+        policy_path=args.policy,
+        seed_path=args.seed,
+        thresholds=thresholds,
+        check_invariance=not args.no_invariance_check,
+    )
+    output = report.to_dict()
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
+    return output
+
+
+def replace_threshold(thresholds: AdjudicationThresholds, **overrides: Any) -> AdjudicationThresholds:
+    """Return a copy of thresholds with selected redline fields overridden."""
+    from dataclasses import replace
+
+    return replace(thresholds, **overrides)
+
+
+def run_bench_command(args: argparse.Namespace) -> dict[str, Any]:
+    return run_bench(
+        stations=int(args.stations),
+        batches=int(args.batches),
+        seed=int(args.seed),
+        max_elapsed_seconds=float(args.max_seconds),
+        max_peak_memory_mb=float(args.max_memory_mb),
+        inject_faults=not args.no_faults,
+    )
+
+
+def run_fuzz_command(args: argparse.Namespace) -> dict[str, Any]:
+    return run_fuzz(
+        cases=int(args.cases),
+        seed_base=int(args.seed),
+        stations=int(args.stations),
+        batches=int(args.batches),
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Pottery studio wheel-station ranking CLI")
     parser.add_argument("--db", default=os.environ.get("POTTERY_STUDIO_DB_PATH", ":memory:"))
@@ -99,6 +155,34 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     rank_p = sub.add_parser("rank", help="Rank a request JSON file")
     rank_p.add_argument("--input", required=True)
+
+    run_p = sub.add_parser("run", help="Alias of rank: run the full ranking cycle on a request JSON file")
+    run_p.add_argument("--input", required=True)
+
+    replay_p = sub.add_parser(
+        "fault-replay",
+        aliases=["adjudicate", "batch-replay"],
+        help="Adjudicate same-batch telemetry: usable/isolated verdicts, scores, ranks, evidence and redlines",
+    )
+    replay_p.add_argument("--input", required=True, help="Scenario JSON (batches/history or a single stations batch)")
+    replay_p.add_argument("--output", default=None, help="Optionally write the full reviewable report JSON to this path")
+    replay_p.add_argument("--no-invariance-check", action="store_true", help="Skip the leave-quarantined-out order audit")
+    replay_p.add_argument("--max-seconds", type=float, default=None, help="Override elapsed-time red line (seconds)")
+    replay_p.add_argument("--max-memory-mb", type=float, default=None, help="Override peak-memory red line (MB)")
+
+    bench_p = sub.add_parser("bench", help="Generate a large full-class batch and gate elapsed/memory red lines")
+    bench_p.add_argument("--stations", type=int, default=3000)
+    bench_p.add_argument("--batches", type=int, default=10)
+    bench_p.add_argument("--seed", type=int, default=2611)
+    bench_p.add_argument("--max-seconds", type=float, default=10.0)
+    bench_p.add_argument("--max-memory-mb", type=float, default=256.0)
+    bench_p.add_argument("--no-faults", action="store_true", help="Generate a clean cohort without injected faults")
+
+    fuzz_p = sub.add_parser("fuzz", help="Randomized adversarial fault-replay invariant validation")
+    fuzz_p.add_argument("--cases", type=int, default=24)
+    fuzz_p.add_argument("--seed", type=int, default=2611)
+    fuzz_p.add_argument("--stations", type=int, default=24)
+    fuzz_p.add_argument("--batches", type=int, default=6)
 
     pub_p = sub.add_parser("publish-policy", help="Publish a policy update JSON file")
     pub_p.add_argument("--input", required=True)
@@ -115,11 +199,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
 
+    if args.command in ("fault-replay", "adjudicate", "batch-replay"):
+        out = run_fault_replay_command(args)
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "bench":
+        out = run_bench_command(args)
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return 0 if out.get("ok") else 1
+
+    if args.command == "fuzz":
+        out = run_fuzz_command(args)
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return 0 if out.get("ok") else 1
+
     store, pipeline = _build_pipeline(args.db, policy_path=args.policy, seed_path=args.seed)
     try:
         if args.command == "demo":
             out = run_demo_command(pipeline)
-        elif args.command == "rank":
+        elif args.command in ("rank", "run"):
             out = pipeline.run_ranking_cycle(load_json_file(args.input), persist=True)
         elif args.command == "publish-policy":
             out = pipeline.publish_policy(load_json_file(args.input))
