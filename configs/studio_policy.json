@@ -1,0 +1,40 @@
+{
+  "policy_id": "studio-default",
+  "version": 1,
+  "temperature": 1.35,
+  "ood_energy_threshold": -1.25,
+  "sliding_window_size": 2,
+  "diversity_penalty": 0.42,
+  "clay_quota_weights": {
+    "kaolin_porcelain": 0.30,
+    "zisha_clay": 0.25,
+    "stoneware": 0.20,
+    "terracotta": 0.15,
+    "black_clay": 0.10
+  },
+  "scorer_weights": {
+    "rpm_headroom": 0.42,
+    "clay_moisture_pct": 0.31,
+    "clay_shrinkage_pct": -0.24,
+    "wheel_torque_nm": 0.48,
+    "distance_to_sink_m": -0.18,
+    "historical_finish_rate": 0.55
+  },
+  "bias": 0.15,
+  "kiln_windows": [
+    {
+      "window_id": "kiln-west-pm",
+      "kiln_zone": "west_bay",
+      "start_epoch": 1765112400,
+      "end_epoch": 1765119600,
+      "reason": "west_electric_kiln_element_swap"
+    },
+    {
+      "window_id": "kiln-east-night",
+      "kiln_zone": "east_bay",
+      "start_epoch": 1765119600,
+      "end_epoch": 1765126800,
+      "reason": "east_kiln_thermocouple_calibration"
+    }
+  ]
+}

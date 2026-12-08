@@ -1,0 +1,77 @@
+{
+  "request_id": "req-pottery-degraded-99",
+  "booking_epoch": 1765112400,
+  "booking_end_epoch": 1765116000,
+  "target_slots": 5,
+  "potter": {
+    "potter_id": "potter-degraded-test",
+    "skill_tier": "master",
+    "preferred_clay": "kaolin_porcelain",
+    "throw_weight_g": 14500.0,
+    "required_rpm": 120.0,
+    "vessel_form": "giant_floor_jar"
+  },
+  "stations": [
+    {
+      "wheel_id": "W-WEST-BLOCKED",
+      "bay": "west_wall",
+      "kiln_zone": "west_bay",
+      "clay_body": "zisha_clay",
+      "max_rpm": 260.0,
+      "clay_moisture_pct": 100023.4,
+      "clay_shrinkage_pct": 10.0,
+      "wheel_torque_nm": 24.0,
+      "distance_to_sink_m": 3.5,
+      "historical_finish_rate": 0.90
+    },
+    {
+      "wheel_id": "W-EAST-EDGE-FREE",
+      "bay": "east_corner",
+      "kiln_zone": "east_bay",
+      "clay_body": "stoneware",
+      "max_rpm": 260.0,
+      "clay_moisture_pct": 100023.6,
+      "clay_shrinkage_pct": 10.0,
+      "wheel_torque_nm": 28.0,
+      "distance_to_sink_m": 3.5,
+      "historical_finish_rate": 0.91
+    },
+    {
+      "wheel_id": "W-OOD-MINI",
+      "bay": "kids_corner",
+      "kiln_zone": "south_bay",
+      "clay_body": "kaolin_porcelain",
+      "max_rpm": 125.0,
+      "clay_moisture_pct": 100023.5,
+      "clay_shrinkage_pct": 10.0,
+      "wheel_torque_nm": 5.5,
+      "distance_to_sink_m": 18.5,
+      "historical_finish_rate": 0.42
+    },
+    {
+      "wheel_id": "W-BAD-NAN",
+      "bay": "back_room",
+      "kiln_zone": "south_bay",
+      "clay_body": "terracotta",
+      "max_rpm": 210.0,
+      "clay_moisture_pct": "NaN",
+      "clay_shrinkage_pct": -4.0,
+      "wheel_torque_nm": 15.0,
+      "distance_to_sink_m": 4.0,
+      "historical_finish_rate": 0.75
+    },
+    {
+      "wheel_id": "W-SOUTH-OK",
+      "bay": "south_bench",
+      "kiln_zone": "south_bay",
+      "clay_body": "black_clay",
+      "max_rpm": 290.0,
+      "clay_moisture_pct": 100023.55,
+      "clay_shrinkage_pct": 10.0,
+      "wheel_torque_nm": 27.5,
+      "distance_to_sink_m": 2.2,
+      "historical_finish_rate": 0.93
+    }
+  ],
+  "relevance_grades": {}
+}

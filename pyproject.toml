@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pottery-wheel-rank"
+version = "0.4.0"
+description = "Pottery studio wheel-station fine ranking, clay-body diversity mixing, and kiln outage window reranking engine"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,15 @@
+{
+  "studio_name": "Qinghe Ceramic Workshop",
+  "norm_eps": 1e-8,
+  "reference_stats": {
+    "rpm_headroom": {"mean": 115.0, "std": 32.0},
+    "clay_moisture_pct": {"mean": 23.5, "std": 2.4},
+    "clay_shrinkage_pct": {"mean": 10.2, "std": 1.8},
+    "wheel_torque_nm": {"mean": 19.0, "std": 4.2},
+    "distance_to_sink_m": {"mean": 5.0, "std": 2.1},
+    "historical_finish_rate": {"mean": 0.86, "std": 0.08}
+  },
+  "ood_centroid": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "max_mahalanobis_sq": 18.0,
+  "eval_k": 5
+}

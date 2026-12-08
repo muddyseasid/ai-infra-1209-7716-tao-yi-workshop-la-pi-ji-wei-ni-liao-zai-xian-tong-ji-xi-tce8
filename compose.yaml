@@ -1,0 +1,16 @@
+services:
+  pottery-wheel-rank:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "20216:8000"
+    environment:
+      POTTERY_STUDIO_DB_PATH: /tmp/pottery_wheel_rank.sqlite
+      POTTERY_POLICY_PATH: /app/configs/studio_policy.json
+      POTTERY_SEED_PATH: /app/configs/studio_seed.json
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
